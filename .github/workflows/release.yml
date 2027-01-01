@@ -10,11 +10,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node --test test.js
-      - name: La versione del manifest pubblicato è quella del tag
+      - name: Set the manifest version from the tag
         run: |
           jq --arg v "$GITHUB_REF_NAME" '.version = $v' manifest.json > manifest.tmp
           mv manifest.tmp manifest.json
-      - name: Pubblica i file, anche se la release è stata creata dal sito
+      - name: Upload the files, even if the release was created from the website
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
