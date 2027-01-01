@@ -69,3 +69,12 @@ test("habit-stats: nome e show", () => {
   assert.deepEqual(L.parseStatsSource("🏃 Corsa lunga\nshow: Heatmap, medaglie, heatmap"), { name: "🏃 Corsa lunga", show: ["heatmap", "medaglie"], unknown: [] });
   assert.deepEqual(L.parseStatsSource("show: mesi, boh"), { name: "", show: ["mesi"], unknown: ["boh"] });
 });
+test("blocchi habits e habittracker", () => {
+  assert.equal(L.parseGridSource("days: 21").days, 21);
+  assert.equal(L.parseGridSource("").days, 0);
+  const a = L.parseLegacySource('{"path": "Habits", "daysToShow": 30, "showStreaks": false, "color": "green"}');
+  assert.deepEqual(a, { path: "Habits", days: 30, first: "", last: "", color: "green", hideStreaks: true });
+  assert.equal(L.parseLegacySource("").days, 0);
+  assert.equal(L.parseLegacySource('{"firstDisplayedDate":"2026-12-01","lastDisplayedDate":"2026-12-10"}').first, "2026-12-01");
+  assert.throws(() => L.parseLegacySource("{path: 1"));
+});

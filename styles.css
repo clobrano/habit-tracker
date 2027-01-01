@@ -68,3 +68,5 @@
 .hp-hide-entries .metadata-property[data-property-key="entryValues"] { display: none; }
 
 .hp > :first-child { margin-top: 0; }
+.hp-no-streaks .hp-cell::before, .hp-no-streaks .hp-streak { display: none; }
+.hp-no-streaks .hp-cell.is-gap .hp-dot { opacity: 1; }

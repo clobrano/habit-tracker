@@ -1,7 +1,7 @@
 {
   "id": "habit-pages",
   "name": "Habit Pages",
-  "version": "0.1.1",
+  "version": "1.1.0",
   "minAppVersion": "1.5.0",
   "description": "Griglia delle abitudini, heatmap e statistiche per abitudine, con i dati nel frontmatter delle note.",
   "author": "clobrano",

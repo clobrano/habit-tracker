@@ -1,6 +1,6 @@
 "use strict";
 const {
-  Plugin, PluginSettingTab, Setting, Modal, Notice, MarkdownRenderChild, normalizePath,
+  Plugin, PluginSettingTab, Setting, Modal, Notice, MarkdownRenderChild, ItemView, normalizePath,
 } = require("obsidian");
 
 /* ------------------------------------------------------------------ *
@@ -157,6 +157,28 @@ function parseStatsSource(src) {
   };
 }
 
+/** Blocco habits: "days: 21". */
+function parseGridSource(src) {
+  const m = /^\s*days\s*:\s*(\d+)/m.exec(src);
+  return { days: m ? Math.min(366, Math.max(1, +m[1])) : 0 };
+}
+
+/** Blocco habittracker di Habit Tracker 21: JSON con le stesse opzioni. */
+function parseLegacySource(src) {
+  const o = src.trim() ? JSON.parse(src) : {};
+  const date = (x) => (isDate(String(x || "")) ? String(x) : "");
+  const first = date(o.firstDisplayedDate);
+  const last = date(o.lastDisplayedDate);
+  return {
+    path: typeof o.path === "string" ? o.path.trim() : "",
+    days: Math.min(366, Math.max(0, Math.floor(Number(o.daysToShow)) || 0)),
+    first: first && last && first > last ? "" : first,
+    last,
+    color: typeof o.color === "string" ? o.color : "",
+    hideStreaks: o.showStreaks === false,
+  };
+}
+
 const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString("it-IT");
 const fmtDate = (s) => `${+s.slice(8)} ${MONTHS[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}`;
 const plural = (n) => (n === 1 ? "1 giorno" : `${n} giorni`);
@@ -165,6 +187,7 @@ const plural = (n) => (n === 1 ? "1 giorno" : `${n} giorni`);
  * Plugin
  * ------------------------------------------------------------------ */
 
+const VIEW_TYPE = "habit-pages";
 const DEFAULTS = { folder: "Habits", hideEntries: true };
 
 class HabitPagesPlugin extends Plugin {
@@ -174,8 +197,12 @@ class HabitPagesPlugin extends Plugin {
     this.queue = Promise.resolve();
 
     this.registerMarkdownCodeBlockProcessor("habits", (src, el, ctx) => {
-      ctx.addChild(new GridBlock(el, this, src));
+      ctx.addChild(new GridBlock(el, this, parseGridSource(src)));
     });
+    this.registerLegacyBlock();
+    this.registerView(VIEW_TYPE, (leaf) => new HabitsView(leaf, this));
+    this.addRibbonIcon("calendar-check", "Apri le abitudini", () => this.openView());
+    this.addCommand({ id: "open", name: "Apri le abitudini", callback: () => this.openView() });
     this.registerMarkdownCodeBlockProcessor("habit-stats", (src, el, ctx) => {
       ctx.addChild(new StatsBlock(el, this, src, ctx.sourcePath));
     });
@@ -184,12 +211,13 @@ class HabitPagesPlugin extends Plugin {
     this.applyHide();
     this.addSettingTab(new HabitSettings(this));
 
-    const touched = (file) => { if (this.inFolder(file.path)) this.invalidate(); };
+    const touched = (file) => this.changed(file.path);
     this.app.workspace.onLayoutReady(() => {
       this.registerEvent(this.app.vault.on("create", touched));
       this.registerEvent(this.app.vault.on("delete", touched));
       this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
-        if (this.inFolder(file.path) || this.inFolder(oldPath)) this.invalidate();
+        this.changed(file.path);
+        this.changed(oldPath);
       }));
       this.registerEvent(this.app.metadataCache.on("changed", touched));
       this.invalidate();
@@ -211,7 +239,39 @@ class HabitPagesPlugin extends Plugin {
 
   get folder() { return normalizePath(this.settings.folder || DEFAULTS.folder); }
   parentOf(path) { return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/"; }
-  inFolder(path) { return path.endsWith(".md") && this.parentOf(path) === this.folder; }
+
+  /** `scope` è una cartella (solo i file diretti) o un singolo file, con o senza .md. */
+  inScope(path, scope) {
+    return path.endsWith(".md") && (this.parentOf(path) === scope || path === scope || path === `${scope}.md`);
+  }
+  changed(path) { if ([...this.blocks].some((b) => b.watches(path))) this.invalidate(); }
+
+  /** I blocchi di Habit Tracker 21 continuano a funzionare, se quel plugin non è attivo. */
+  registerLegacyBlock() {
+    if (this.app.plugins?.enabledPlugins?.has("habit-tracker-21")) return;
+    try {
+      this.registerMarkdownCodeBlockProcessor("habittracker", (src, el, ctx) => {
+        let opts;
+        try { opts = parseLegacySource(src); } catch (e) {
+          el.createDiv({ cls: "hp" }).createDiv({ cls: "hp-warn", text: `Il blocco habittracker non è JSON valido: ${e.message}` });
+          return;
+        }
+        ctx.addChild(new GridBlock(el, this, opts));
+      });
+    } catch (e) {
+      console.warn("Habit Pages: blocco habittracker già gestito da un altro plugin", e);
+    }
+  }
+
+  async openView() {
+    const { workspace } = this.app;
+    let leaf = workspace.getLeavesOfType(VIEW_TYPE)[0];
+    if (!leaf) {
+      leaf = workspace.getLeaf(true);
+      await leaf.setViewState({ type: VIEW_TYPE, active: true });
+    }
+    workspace.revealLeaf(leaf);
+  }
 
   invalidate() {
     window.clearTimeout(this.timer);
@@ -219,15 +279,23 @@ class HabitPagesPlugin extends Plugin {
   }
 
   /** I dati vengono dalla cache dei metadati di Obsidian: nessun file da rileggere. */
-  habits() {
+  habits(scope = this.folder) {
     return this.app.vault.getMarkdownFiles()
-      .filter((f) => this.inFolder(f.path) && !f.basename.startsWith("_"))
-      .map((file) => {
-        const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
-        const gap = Math.floor(Number(fm?.maxGap));
-        return { file, name: file.basename, maxGap: gap > 0 ? gap : 0, days: readDays(fm) };
-      })
+      .filter((f) => this.inScope(f.path, scope) && !f.basename.startsWith("_"))
+      .map((file) => this.habit(file))
       .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  habit(file) {
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+    const gap = Math.floor(Number(fm?.maxGap));
+    return {
+      file,
+      name: file.basename,
+      maxGap: gap > 0 ? gap : 0,
+      color: typeof fm?.color === "string" ? fm.color : "",
+      days: readDays(fm),
+    };
   }
 
   /** Le scritture sono in coda: due tocchi veloci non si sovrascrivono. */
@@ -254,12 +322,12 @@ class HabitPagesPlugin extends Plugin {
     new Notice(`Statistiche aggiunte a ${n} ${n === 1 ? "pagina" : "pagine"}.`);
   }
 
-  async createHabit(name, maxGap) {
-    if (this.folder !== "/" && !this.app.vault.getAbstractFileByPath(this.folder)) {
-      await this.app.vault.createFolder(this.folder);
+  async createHabit(name, maxGap, folder) {
+    if (folder !== "/" && !this.app.vault.getAbstractFileByPath(folder)) {
+      await this.app.vault.createFolder(folder);
     }
     const body = `---\nmaxGap: ${maxGap}\nentries: []\n---\n\`\`\`habit-stats\n\`\`\`\n\n## Note\n`;
-    return this.app.vault.create(normalizePath(`${this.folder}/${name}.md`), body);
+    return this.app.vault.create(normalizePath(`${folder}/${name}.md`), body);
   }
 }
 
@@ -273,16 +341,18 @@ class Block extends MarkdownRenderChild {
   onunload() { this.plugin.blocks.delete(this); }
   draw() {
     this.containerEl.empty();
-    this.render(this.containerEl.createDiv({ cls: "hp" }), this.plugin.habits());
+    this.render(this.containerEl.createDiv({ cls: "hp" }));
   }
 }
 
 class GridBlock extends Block {
-  constructor(el, plugin, src) {
+  constructor(el, plugin, opts) {
     super(el, plugin);
-    const m = /^\s*days\s*:\s*(\d+)/m.exec(src);
-    this.days = m ? Math.min(366, Math.max(1, +m[1])) : 0;
+    this.opts = opts;
+    this.days = opts.days || (opts.first ? 1 : 0); // 0 = quanti ne stanno
   }
+  get scope() { return this.opts.path ? normalizePath(this.opts.path) : this.plugin.folder; }
+  watches(path) { return this.plugin.inScope(path, this.scope); }
   onload() {
     super.onload();
     this.observer = new ResizeObserver(() => {
@@ -300,13 +370,19 @@ class GridBlock extends Block {
     return Math.max(5, Math.min(31, Math.floor((w - Math.min(180, w * 0.27) - 48) / 30)));
   }
 
-  render(root, habits) {
+  render(root) {
+    const habits = this.plugin.habits(this.scope);
     const today = todayStr();
     const t = toDay(today);
-    const n = (this.drawn = this.columns());
+    this.drawn = this.columns();
+    const last = this.opts.last ? toDay(this.opts.last) : t;
+    const n = this.opts.first ? Math.min(366, Math.max(1, last - toDay(this.opts.first) + 1)) : this.drawn;
+    const from = last - n + 1;
+    if (this.opts.color) root.style.setProperty("--hp-accent", this.opts.color);
+    if (this.opts.hideStreaks) root.addClass("hp-no-streaks");
 
     if (!habits.length) {
-      root.createEl("p", { text: `Nessuna abitudine nella cartella "${this.plugin.folder}".` });
+      root.createEl("p", { text: `Nessuna abitudine in "${this.scope}".` });
       this.addButton(root);
       return;
     }
@@ -327,7 +403,7 @@ class GridBlock extends Block {
     const grid = scroll.createDiv({ cls: "hp-grid" });
     grid.style.gridTemplateColumns = `${Math.max(90, Math.min(180, (this.containerEl.clientWidth || 358) - n * 30 - 48))}px repeat(${n}, 30px) 48px`;
     grid.createDiv({ cls: "hp-name" });
-    for (let d = t - n + 1; d <= t; d++) {
+    for (let d = from; d <= last; d++) {
       const c = grid.createDiv({ cls: "hp-dayhead" + (d === t ? " is-today" : "") });
       c.createDiv({ text: WEEKDAYS[weekday(d)] });
       c.createDiv({ text: String(+fromDay(d).slice(8)) });
@@ -343,7 +419,7 @@ class GridBlock extends Block {
         e.stopPropagation();
         this.plugin.app.workspace.getLeaf(e.ctrlKey || e.metaKey).openFile(h.file);
       };
-      for (let d = t - n + 1; d <= t; d++) this.cell(grid, h, days, s, d, t);
+      for (let d = from; d <= last; d++) this.cell(grid, h, days, s, d, t);
       grid.createDiv({
         cls: "hp-streak" + (s.dueToday ? " is-due" : ""),
         text: s.current ? `${s.dueToday ? "⏳" : "🔥"}${s.current}` : "",
@@ -358,6 +434,7 @@ class GridBlock extends Block {
   }
 
   cell(grid, h, days, s, d, t) {
+    const color = h.color && !this.opts.color ? h.color : "";
     const date = fromDay(d);
     const isDone = days.has(date);
     const run = s.runs.find((r) => d >= r.start && d <= r.end);
@@ -372,6 +449,8 @@ class GridBlock extends Block {
     const label = `${h.name}, ${fmtDate(date)}: ${isDone ? value || "fatto" : "non fatto"}`;
     const el = grid.createEl("button", { cls: cls.join(" "), attr: { "aria-label": label, "aria-pressed": String(isDone) } });
     el.createSpan({ cls: "hp-dot" });
+    if (color) el.style.setProperty("--hp-accent", color);
+    if (d > t) { el.disabled = true; return; }
 
     const edit = () => new EntryModal(this.plugin, h.file, date, isDone, value).open();
     let timer = null;
@@ -402,7 +481,21 @@ class GridBlock extends Block {
   }
 
   addButton(parent) {
-    parent.createEl("button", { cls: "hp-add", text: "+ Abitudine" }).onclick = () => new NewHabitModal(this.plugin).open();
+    const file = this.plugin.app.vault.getMarkdownFiles().find((f) => f.path === this.scope || f.path === `${this.scope}.md`);
+    if (file) return; // il blocco mostra una sola abitudine
+    parent.createEl("button", { cls: "hp-add", text: "+ Abitudine" }).onclick = () => new NewHabitModal(this.plugin, this.scope).open();
+  }
+}
+
+/** La griglia in una scheda propria, senza bisogno di una nota. */
+class HabitsView extends ItemView {
+  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; }
+  getViewType() { return VIEW_TYPE; }
+  getDisplayText() { return "Abitudini"; }
+  getIcon() { return "calendar-check"; }
+  async onOpen() {
+    this.contentEl.empty();
+    this.addChild(new GridBlock(this.contentEl.createDiv(), this.plugin, {}));
   }
 }
 
@@ -412,15 +505,20 @@ class StatsBlock extends Block {
     const opts = parseStatsSource(src);
     this.show = opts.show;
     this.unknown = opts.unknown;
-    this.name = opts.name || sourcePath.slice(sourcePath.lastIndexOf("/") + 1).replace(/\.md$/, "");
+    this.name = opts.name;
+    this.sourcePath = sourcePath;
   }
+  watches(path) { return path === this.sourcePath || this.plugin.inScope(path, this.plugin.folder); }
 
-  render(root, habits) {
-    const h = habits.find((x) => fold(x.name) === fold(this.name));
+  render(root) {
+    // Senza nome vale la pagina in cui si trova, in qualunque cartella sia.
+    const own = this.name ? null : this.plugin.app.vault.getMarkdownFiles().find((f) => f.path === this.sourcePath);
+    const h = own ? this.plugin.habit(own) : this.plugin.habits().find((x) => fold(x.name) === fold(this.name));
     if (!h) {
       root.createDiv({ cls: "hp-warn", text: `"${this.name}" non è un'abitudine della cartella "${this.plugin.folder}".` });
       return;
     }
+    if (h.color) root.style.setProperty("--hp-accent", h.color);
     if (this.unknown.length) {
       root.createDiv({ cls: "hp-warn", text: `show: "${this.unknown.join(", ")}" non esiste. Puoi usare: ${SECTIONS.join(", ")}.` });
     }
@@ -598,7 +696,7 @@ class EntryModal extends Modal {
 }
 
 class NewHabitModal extends Modal {
-  constructor(plugin) { super(plugin.app); this.plugin = plugin; this.name = ""; this.gap = 0; }
+  constructor(plugin, folder = plugin.folder) { super(plugin.app); Object.assign(this, { plugin, folder, name: "", gap: 0 }); }
   onOpen() {
     this.titleEl.setText("Nuova abitudine");
     new Setting(this.contentEl).setName("Nome").addText((t) => {
@@ -618,7 +716,7 @@ class NewHabitModal extends Modal {
         return;
       }
       try {
-        await this.plugin.createHabit(this.name, this.gap);
+        await this.plugin.createHabit(this.name, this.gap, this.folder);
         this.close();
       } catch (e) {
         new Notice(`Non creata: ${e.message}`);
@@ -630,13 +728,21 @@ class NewHabitModal extends Modal {
 
 class HabitSettings extends PluginSettingTab {
   constructor(plugin) { super(plugin.app, plugin); this.plugin = plugin; }
+  /** Tutte le cartelle del vault, più quella impostata se non esiste ancora. */
+  folders() {
+    const paths = this.app.vault.getAllLoadedFiles().filter((f) => f.children).map((f) => f.path).sort((a, b) => a.localeCompare(b));
+    const out = {};
+    if (!paths.includes(this.plugin.folder)) out[this.plugin.folder] = `${this.plugin.folder} (non esiste ancora)`;
+    for (const p of paths) out[p] = p === "/" ? "/ (cartella principale)" : p;
+    return out;
+  }
   display() {
     this.containerEl.empty();
     new Setting(this.containerEl)
       .setName("Cartella delle abitudini")
       .setDesc("Una pagina per abitudine. I file che iniziano con _ sono ignorati.")
-      .addText((t) => t.setValue(this.plugin.settings.folder).onChange(async (v) => {
-        this.plugin.settings.folder = v.trim() || DEFAULTS.folder;
+      .addDropdown((d) => d.addOptions(this.folders()).setValue(this.plugin.folder).onChange(async (v) => {
+        this.plugin.settings.folder = v;
         await this.plugin.saveData(this.plugin.settings);
         this.plugin.invalidate();
       }));
@@ -653,5 +759,5 @@ class HabitSettings extends PluginSettingTab {
 
 module.exports = HabitPagesPlugin;
 module.exports.logic = {
-  parseStatsSource, readDays, writeDay, addStatsBlock, streaks, parseValue, valueStats, levelFor, heatLevels, toDay, fromDay, weekday,
+  parseGridSource, parseLegacySource, parseStatsSource, readDays, writeDay, addStatsBlock, streaks, parseValue, valueStats, levelFor, heatLevels, toDay, fromDay, weekday,
 };
