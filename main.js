@@ -335,14 +335,24 @@ class HabitPagesPlugin extends Plugin {
  * Blocchi
  * ------------------------------------------------------------------ */
 
-/** Obsidian disegna i blocchi prima di inserirli nella pagina: lo scorrimento va impostato quando hanno una larghezza. */
-function whenVisible(el, fn) {
-  const observer = new ResizeObserver(() => {
-    if (!el.clientWidth) return;
-    observer.disconnect();
-    fn();
-  });
-  observer.observe(el);
+/**
+ * Imposta lo scorrimento quando il blocco ha una larghezza (Obsidian lo disegna prima di inserirlo
+ * nella pagina) e lo ripristina se cambia, per esempio ruotando il telefono.
+ * In block.scrollPos resta solo la posizione scelta a mano.
+ */
+function keepScroll(el, block, initial) {
+  let width = 0;
+  let auto = 0;
+  new ResizeObserver(() => {
+    if (!el.clientWidth || el.clientWidth === width) return;
+    width = el.clientWidth;
+    el.scrollLeft = block.scrollPos ?? initial();
+    auto = el.scrollLeft;
+  }).observe(el);
+  el.onscroll = () => {
+    if (el.clientWidth !== width) return;
+    block.scrollPos = Math.abs(el.scrollLeft - auto) > 1 || block.scrollPos != null ? el.scrollLeft : null;
+  };
 }
 
 class Block extends MarkdownRenderChild {
@@ -437,10 +447,7 @@ class GridBlock extends Block {
       });
     }
     // Si apre sui giorni più recenti; dopo una spunta resta dov'era.
-    whenVisible(scroll, () => {
-      scroll.scrollLeft = this.scrollPos ?? scroll.scrollWidth;
-      scroll.onscroll = () => { this.scrollPos = scroll.scrollLeft; };
-    });
+    keepScroll(scroll, this, () => scroll.scrollWidth);
 
     const foot = root.createDiv({ cls: "hp-foot" });
     foot.createSpan({ cls: "hp-muted", text: "Tocca per spuntare, tieni premuto per aggiungere un valore." });
@@ -639,11 +646,8 @@ class StatsBlock extends Block {
       el.onclick = () => new EntryModal(this.plugin, h.file, date, days.has(date), days.get(date)).open();
     }
     // L'anno in corso si apre su oggi, gli altri da gennaio; dopo una modifica la posizione resta.
-    whenVisible(scroll, () => {
-      const isCurrent = t >= start && t <= end;
-      scroll.scrollLeft = this.scrollPos ?? (isCurrent ? (col(t) + 2) * 15 - scroll.clientWidth : 0);
-      scroll.onscroll = () => { this.scrollPos = scroll.scrollLeft; };
-    });
+    const isCurrent = t >= start && t <= end;
+    keepScroll(scroll, this, () => (isCurrent ? (col(t) + 2) * 15 - scroll.clientWidth : 0));
   }
 
   months(root, past) {
