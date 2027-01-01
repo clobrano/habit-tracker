@@ -340,7 +340,7 @@ class HabitPagesPlugin extends Plugin {
  * nella pagina) e lo ripristina se cambia, per esempio ruotando il telefono.
  * In block.scrollPos resta solo la posizione scelta a mano.
  */
-function keepScroll(el, block, initial) {
+function keepScroll(el, block, initial, onMove = () => {}) {
   let width = 0;
   let auto = 0;
   new ResizeObserver(() => {
@@ -348,10 +348,12 @@ function keepScroll(el, block, initial) {
     width = el.clientWidth;
     el.scrollLeft = block.scrollPos ?? initial();
     auto = el.scrollLeft;
+    onMove();
   }).observe(el);
   el.onscroll = () => {
     if (el.clientWidth !== width) return;
     block.scrollPos = Math.abs(el.scrollLeft - auto) > 1 || block.scrollPos != null ? el.scrollLeft : null;
+    onMove();
   };
 }
 
@@ -383,8 +385,8 @@ class GridBlock extends Block {
   onunload() { this.observer.disconnect(); super.onunload(); }
 
   /** Quanti giorni stanno nella larghezza disponibile, senza scorrere. */
-  columns() {
-    if (this.days) return this.days;
+  columns(visible = false) {
+    if (this.days && !visible) return this.days;
     const w = this.containerEl.clientWidth;
     if (!w) return 7;
     return Math.max(5, Math.min(31, Math.floor((w - Math.min(180, w * 0.27) - 48) / 30)));
@@ -396,7 +398,12 @@ class GridBlock extends Block {
     const t = toDay(today);
     this.drawn = this.columns();
     const last = this.opts.last ? toDay(this.opts.last) : t;
-    const n = this.opts.first ? Math.min(366, Math.max(1, last - toDay(this.opts.first) + 1)) : this.drawn;
+    // Si parte da un paio di mesi e si aggiungono giorni scorrendo, fino alla prima spunta.
+    const fixed = !!this.opts.first;
+    const oldest = habits.reduce((m, h) => Math.min(m, toDay([...h.days.keys()][0] || today)), t);
+    const history = Math.max(last - oldest + 1, 60, this.drawn);
+    this.span = Math.min(history, Math.max(this.span || 0, 60, this.drawn));
+    const n = fixed ? Math.min(366, Math.max(1, last - toDay(this.opts.first) + 1)) : this.span;
     const from = last - n + 1;
     if (this.opts.color) root.style.setProperty("--hp-accent", this.opts.color);
     if (this.opts.hideStreaks) root.addClass("hp-no-streaks");
@@ -421,14 +428,18 @@ class GridBlock extends Block {
 
     const scroll = root.createDiv({ cls: "hp-scroll" });
     const grid = scroll.createDiv({ cls: "hp-grid" });
-    grid.style.gridTemplateColumns = `${Math.max(90, Math.min(180, (this.containerEl.clientWidth || 358) - n * 30 - 48))}px repeat(${n}, 30px) 48px`;
-    grid.createDiv({ cls: "hp-name" });
+    grid.style.gridTemplateColumns = `${Math.max(90, Math.min(180, (this.containerEl.clientWidth || 358) - this.columns(true) * 30 - 48))}px repeat(${n}, 30px) 48px`;
+    const corner = grid.createDiv({ cls: "hp-name hp-corner" });
+    const page = (dir) => scroll.scrollBy({ left: dir * Math.max(30, Math.floor((scroll.clientWidth - corner.offsetWidth - 48) / 30) * 30), behavior: "smooth" });
+    corner.createEl("button", { text: "‹", attr: { "aria-label": "Giorni precedenti" } }).onclick = () => page(-1);
+    const month = corner.createSpan({ cls: "hp-muted" });
+    corner.createEl("button", { text: "›", attr: { "aria-label": "Giorni successivi" } }).onclick = () => page(1);
     for (let d = from; d <= last; d++) {
       const c = grid.createDiv({ cls: "hp-dayhead" + (d === t ? " is-today" : "") });
       c.createDiv({ text: WEEKDAYS[weekday(d)] });
       c.createDiv({ text: String(+fromDay(d).slice(8)) });
     }
-    grid.createDiv();
+    grid.createDiv({ cls: "hp-end" });
 
     for (const h of habits) {
       const days = h.days;
@@ -447,7 +458,26 @@ class GridBlock extends Block {
       });
     }
     // Si apre sui giorni più recenti; dopo una spunta resta dov'era.
-    keepScroll(scroll, this, () => scroll.scrollWidth);
+    // Il mese mostrato è quello dell'ultimo giorno visibile.
+    const showMonth = () => {
+      const hidden = Math.round((scroll.scrollWidth - scroll.clientWidth - scroll.scrollLeft) / 30);
+      const date = fromDay(Math.max(from, last - Math.max(0, hidden)));
+      month.setText(`${MONTHS[+date.slice(5, 7) - 1]} ${date.slice(2, 4)}`);
+    };
+    let idle = null;
+    keepScroll(scroll, this, () => scroll.scrollWidth, () => {
+      showMonth();
+      // I giorni più vecchi si aggiungono a scorrimento finito, per non interromperlo.
+      window.clearTimeout(idle);
+      if (fixed || n >= history || scroll.scrollLeft > 300) return;
+      idle = window.setTimeout(() => {
+        if (!scroll.isConnected) return;
+        const span = Math.min(history, n + 90);
+        this.scrollPos = scroll.scrollLeft + (span - n) * 30;
+        this.span = span;
+        this.draw();
+      }, 150);
+    });
 
     const foot = root.createDiv({ cls: "hp-foot" });
     foot.createSpan({ cls: "hp-muted", text: "Tocca per spuntare, tieni premuto per aggiungere un valore." });

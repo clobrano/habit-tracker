@@ -70,3 +70,6 @@
 .hp > :first-child { margin-top: 0; }
 .hp-no-streaks .hp-cell::before, .hp-no-streaks .hp-streak { display: none; }
 .hp-no-streaks .hp-cell.is-gap .hp-dot { opacity: 1; }
+.hp-corner { display: flex; align-items: center; justify-content: space-between; gap: 2px; overflow: visible; cursor: default; }
+.hp .hp-corner button { width: 26px; height: 30px; padding: 0; flex: none; font-size: 16px; }
+.hp-streak, .hp-end { position: sticky; right: 0; z-index: 1; background: var(--background-primary); align-self: stretch; display: flex; align-items: center; justify-content: flex-end; }
