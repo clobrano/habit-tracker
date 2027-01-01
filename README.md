@@ -56,7 +56,7 @@ One file per habit; the file name is the title.
     ---
 
 - `maxGap`: missed days that do not break a streak. Default 0.
-- `xp`: XP earned for each completed day. Default 10. A negative number makes it a habit to avoid.
+- `xp`: XP earned for each completed day in a streak. Default 10. A negative number makes it a habit to avoid.
 - `start`: only for habits to avoid, the date clean days are counted from.
 - `color`: optional CSS color.
 - `entries`: same format as Habit Tracker 21.
@@ -73,6 +73,8 @@ One file per habit; the file name is the title.
 Here checking a day logs a slip. Each slip costs XP, and the streak counts the clean days since the last one. Without `start`, clean days are counted from the first slip. Total XP never goes below zero.
 
 ### XP
+
+Days earn XP only inside a streak, the same one shown in the grid, `maxGap` included. An isolated day earns nothing; as soon as the next one is linked to it, both count, and so does every day added later. After a break, the first day earns nothing again until the streak restarts. XP from past streaks is kept. Slips always cost XP.
 
 XP, levels and statistics are computed from this data and never stored, so changing `xp` also applies to past days. Level *n* is reached at 50 × *n* × (*n* − 1) XP: 100, 300, 600, 1000 and so on.
 
