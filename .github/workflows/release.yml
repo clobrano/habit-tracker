@@ -9,10 +9,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Il tag deve coincidere con la versione del manifest
-        run: test "$(jq -r .version manifest.json)" = "$GITHUB_REF_NAME"
       - run: node --test test.js
-      - name: Pubblica la release
+      - name: La versione del manifest pubblicato è quella del tag
+        run: |
+          jq --arg v "$GITHUB_REF_NAME" '.version = $v' manifest.json > manifest.tmp
+          mv manifest.tmp manifest.json
+      - name: Pubblica i file, anche se la release è stata creata dal sito
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --verify-tag --generate-notes
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" main.js manifest.json styles.css --clobber

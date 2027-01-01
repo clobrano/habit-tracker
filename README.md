@@ -62,12 +62,13 @@ XP, livelli e statistiche sono calcolati dai dati e non vengono salvati. Ogni gi
 
 ## Release
 
-1. Aggiorna `version` in `manifest.json` e aggiungi la versione a `versions.json`.
-2. Crea e invia un tag uguale alla versione, senza `v`:
+Crea un tag con il numero di versione, tre numeri senza `v`. Da terminale:
 
-       git tag 0.2.0 && git push origin 0.2.0
+    git tag 0.1.1 && git push origin 0.1.1
 
-GitHub Actions esegue i test e pubblica i file che servono a BRAT.
+Oppure dal sito di GitHub, creando una release con un tag nuovo, senza allegare file.
+
+GitHub Actions esegue i test, scrive la versione nel manifest pubblicato e carica i file che servono a BRAT.
 
 ## Origine e licenza
 
