@@ -21,3 +21,6 @@ data.json
 
 # Exclude macOS Finder (System Explorer) View States
 .DS_Store
+
+# habit-pages has no build step: its main.js is the source
+!habit-pages/main.js
