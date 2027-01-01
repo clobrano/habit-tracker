@@ -335,6 +335,16 @@ class HabitPagesPlugin extends Plugin {
  * Blocchi
  * ------------------------------------------------------------------ */
 
+/** Obsidian disegna i blocchi prima di inserirli nella pagina: lo scorrimento va impostato quando hanno una larghezza. */
+function whenVisible(el, fn) {
+  const observer = new ResizeObserver(() => {
+    if (!el.clientWidth) return;
+    observer.disconnect();
+    fn();
+  });
+  observer.observe(el);
+}
+
 class Block extends MarkdownRenderChild {
   constructor(el, plugin) { super(el); this.plugin = plugin; }
   onload() { this.plugin.blocks.add(this); this.draw(); }
@@ -426,7 +436,11 @@ class GridBlock extends Block {
         attr: { "aria-label": s.dueToday ? "Da fare oggi per non perdere la serie" : `Serie: ${s.current}` },
       });
     }
-    if (this.days) scroll.scrollLeft = scroll.scrollWidth;
+    // Si apre sui giorni più recenti; dopo una spunta resta dov'era.
+    whenVisible(scroll, () => {
+      scroll.scrollLeft = this.scrollPos ?? scroll.scrollWidth;
+      scroll.onscroll = () => { this.scrollPos = scroll.scrollLeft; };
+    });
 
     const foot = root.createDiv({ cls: "hp-foot" });
     foot.createSpan({ cls: "hp-muted", text: "Tocca per spuntare, tieni premuto per aggiungere un valore." });
@@ -625,9 +639,9 @@ class StatsBlock extends Block {
       el.onclick = () => new EntryModal(this.plugin, h.file, date, days.has(date), days.get(date)).open();
     }
     // L'anno in corso si apre su oggi, gli altri da gennaio; dopo una modifica la posizione resta.
-    const pos = this.scrollPos ?? (t >= start && t <= end ? (col(t) + 2) * 15 - wrap.clientWidth + 20 : 0);
-    window.requestAnimationFrame(() => {
-      scroll.scrollLeft = pos;
+    whenVisible(scroll, () => {
+      const isCurrent = t >= start && t <= end;
+      scroll.scrollLeft = this.scrollPos ?? (isCurrent ? (col(t) + 2) * 15 - scroll.clientWidth : 0);
       scroll.onscroll = () => { this.scrollPos = scroll.scrollLeft; };
     });
   }
