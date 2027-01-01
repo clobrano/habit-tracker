@@ -90,6 +90,15 @@ function streaks(dates, maxGap, today) {
   };
 }
 
+/**
+ * XP of a habit. Days count only inside a streak, that is when at least two of them are linked
+ * within maxGap; then the whole streak counts, first day included. Slips always count.
+ */
+function habitXp({ days, maxGap, xp }, today) {
+  if (xp < 0) return xp * [...days.keys()].filter((d) => d <= today).length;
+  return xp * streaks(days.keys(), maxGap, today).runs.reduce((n, r) => n + (r.count > 1 ? r.count : 0), 0);
+}
+
 /** Habits to avoid: each date is a slip, and the streak counts the clean days since `start`. */
 function cleanStreaks(dates, start, today) {
   const t = toDay(today);
@@ -446,7 +455,7 @@ class GridBlock extends Block {
 
     const goals = habits.filter((h) => !h.avoid);
     const done = goals.filter((h) => h.days.has(today)).length;
-    const lv = levelFor(Math.max(0, habits.reduce((sum, h) => sum + h.days.size * h.xp, 0)));
+    const lv = levelFor(Math.max(0, habits.reduce((sum, h) => sum + habitXp(h, today), 0)));
     const head = root.createDiv({ cls: "hp-head" });
     head.createSpan({ cls: "hp-level", text: `Level ${lv.level}` });
     const bar = head.createDiv({ cls: "hp-bar", attr: { "aria-label": `${lv.into} of ${lv.need} XP` } });
@@ -655,7 +664,7 @@ class StatsBlock extends Block {
     const trend = diff ? `${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)} vs previous 30` : "";
     const since = past.length ? `since ${fmtDate(past[0])}` : "";
     const thisYear = String(past.filter((d) => d.startsWith(today.slice(0, 4))).length);
-    const xp = fmt(Math.abs(past.length * h.xp));
+    const xp = fmt(Math.abs(habitXp(h, today)));
     if (h.avoid) {
       card("clean days in a row", `🛡️ ${s.current}`, h.start || past.length ? "" : "set start: YYYY-MM-DD to count them");
       card("longest clean streak", `🏆 ${s.record}`);
@@ -669,7 +678,7 @@ class StatsBlock extends Block {
     card("best streak", `🏆 ${s.record}`);
     card("last 30 days", String(last30), trend);
     card("total days", String(past.length), since);
-    card("XP earned", `⭐ ${xp}`, `${h.xp} XP per day`);
+    card("XP earned", `⭐ ${xp}`, `${h.xp} XP per day in a streak`);
     card("days this year", thisYear);
   }
 
@@ -816,7 +825,7 @@ class NewHabitModal extends Modal {
       });
     new Setting(this.contentEl)
       .setName("XP")
-      .setDesc("Earned for each day, or lost for each slip. You can change it later with the xp property.")
+      .setDesc("Earned for each day in a streak, or lost for each slip. You can change it later with the xp property.")
       .addText((t) => {
         t.inputEl.type = "number";
         t.inputEl.min = "0";
@@ -871,5 +880,5 @@ class HabitSettings extends PluginSettingTab {
 
 module.exports = HabitPagesPlugin;
 module.exports.logic = {
-  parseGridSource, parseLegacySource, parseStatsSource, readXp, readDays, writeDay, addStatsBlock, streaks, cleanStreaks, parseValue, valueStats, levelFor, heatLevels, toDay, fromDay, weekday,
+  parseGridSource, parseLegacySource, parseStatsSource, readXp, readDays, writeDay, addStatsBlock, streaks, cleanStreaks, habitXp, parseValue, valueStats, levelFor, heatLevels, toDay, fromDay, weekday,
 };

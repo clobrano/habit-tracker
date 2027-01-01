@@ -90,3 +90,22 @@ test("habits to avoid: clean days", () => {
   assert.deepEqual(c(["2027-01-03", "2027-01-04"], "", "2027-01-10"), [6, 6]);
   assert.deepEqual(c([], "2027-02-01", "2027-01-10"), [0, 0]);
 });
+test("xp only inside a streak", () => {
+  const xp = (dates, maxGap, value = 10) => L.habitXp({ days: new Map(dates.map((d) => [d, ""])), maxGap, xp: value }, "2027-01-20");
+  assert.equal(xp([], 0), 0);
+  assert.equal(xp(["2027-01-01"], 0), 0);
+  assert.equal(xp(["2027-01-01", "2027-01-02"], 0), 20);
+  // A broken streak keeps its XP; the isolated day after it earns nothing until the next one.
+  assert.equal(xp(["2027-01-01", "2027-01-02", "2027-01-05"], 0), 20);
+  assert.equal(xp(["2027-01-01", "2027-01-02", "2027-01-05", "2027-01-06"], 0), 40);
+  assert.equal(xp(["2027-01-01", "2027-01-04"], 1), 0);
+  assert.equal(xp(["2027-01-01", "2027-01-04"], 2), 20);
+  assert.equal(xp(["2027-01-01", "2027-01-09"], 0, -20), -40);
+  assert.equal(xp(["2027-01-19", "2027-01-20", "2027-01-21"], 0), 20);
+});
+test("the XP example in the README", () => {
+  const day = (n) => `2027-01-${String(n).padStart(2, "0")}`;
+  const total = (today) => L.habitXp({ days: new Map([1, 4, 5, 9, 10].filter((n) => n <= today).map((n) => [day(n), ""])), maxGap: 2, xp: 10 }, day(today));
+  assert.deepEqual([1, 3, 4, 5, 8, 9, 10].map(total), [0, 0, 20, 30, 30, 30, 50]);
+  assert.deepEqual([99, 100, 300, 600, 1000, 1500, 4500].map((x) => L.levelFor(x).level), [1, 2, 3, 4, 5, 6, 10]);
+});
