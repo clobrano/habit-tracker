@@ -10,16 +10,20 @@ Con [BRAT](https://github.com/TfTHacker/obsidian42-brat): **Add beta plugin** e 
 
 A mano: copia `main.js`, `manifest.json` e `styles.css` in `<vault>/.obsidian/plugins/habit-pages/`.
 
-Attiva **Habit Pages** nei plugin della community e, nelle impostazioni, indica la cartella delle abitudini (predefinita: `Habits`).
+Attiva **Habit Pages** nei plugin della community e, nelle impostazioni, scegli dal menu la cartella delle abitudini (predefinita: `Habits`).
 
 ## Uso
 
-Griglia, in una nota **fuori** dalla cartella delle abitudini:
+L'icona col calendario nella barra laterale, o il comando **Apri le abitudini**, apre la griglia in una scheda.
+
+Griglia in una nota, **fuori** dalla cartella delle abitudini:
 
     ```habits
     ```
 
 Il numero di giorni si adatta alla larghezza. Per fissarlo: `days: 21`.
+
+I blocchi `habittracker` di Habit Tracker 21 funzionano senza modifiche, con `path`, `daysToShow`, `firstDisplayedDate`, `lastDisplayedDate`, `color` e `showStreaks`. Se Habit Tracker 21 è attivo, continua a gestirli lui.
 
 Statistiche, nella pagina di un'abitudine:
 
