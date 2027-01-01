@@ -1,11 +1,10 @@
 {
-	"id": "habit-tracker-21",
-	"name": "Habit Tracker 21",
-	"version": "2.4.1",
-	"minAppVersion": "1.1.0",
-	"description": "Your 21-day journey to habit formation, simplified",
-	"author": "zincplusplus",
-	"authorUrl": "https://github.com/zincplusplus",
-	"isDesktopOnly": false,
-	"fundingUrl": "https://buymeacoffee.com/zincplusplus"
+  "id": "habit-pages",
+  "name": "Habit Pages",
+  "version": "0.2.0",
+  "minAppVersion": "1.5.0",
+  "description": "Griglia delle abitudini, heatmap e statistiche per abitudine, con i dati in un log Markdown.",
+  "author": "clobrano",
+  "authorUrl": "https://github.com/clobrano",
+  "isDesktopOnly": false
 }
