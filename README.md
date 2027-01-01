@@ -1,52 +1,53 @@
 # Habit Pages
 
-Plugin Obsidian per le abitudini: griglia con tutte le abitudini insieme e, nella pagina di ciascuna, heatmap anno per anno e statistiche.
+An Obsidian plugin for habits: one grid with all of them and, in each habit's page, a yearly heatmap and statistics.
 
-<img src="screenshots/anteprima.png" alt="Griglia delle abitudini e statistiche della corsa, con dati di esempio" width="390">
+<img src="screenshots/preview.png" alt="Habit grid and running statistics, with sample data" width="390">
 
-## Installazione
+## Installation
 
-Con [BRAT](https://github.com/TfTHacker/obsidian42-brat): **Add beta plugin** e poi `clobrano/habit-tracker`.
+With [BRAT](https://github.com/TfTHacker/obsidian42-brat): **Add beta plugin**, then `clobrano/habit-tracker`.
 
-A mano: copia `main.js`, `manifest.json` e `styles.css` in `<vault>/.obsidian/plugins/habit-pages/`.
+By hand: copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/habit-pages/`.
 
-Attiva **Habit Pages** nei plugin della community e, nelle impostazioni, scegli dal menu la cartella delle abitudini (predefinita: `Habits`).
+Enable **Habit Pages** in the community plugins, then pick your habits folder in its settings (default: `Habits`).
 
-## Uso
+## Usage
 
-L'icona col calendario nella barra laterale, o il comando **Apri le abitudini**, apre la griglia in una scheda.
+The calendar icon in the ribbon, or the **Open habits** command, opens the grid in a tab.
 
-Griglia in una nota, **fuori** dalla cartella delle abitudini:
+To show the grid in a note, **outside** the habits folder:
 
     ```habits
     ```
 
-Mostra i giorni che entrano nella larghezza e scorre all'indietro fino alla prima spunta, trascinando o con le frecce ‹ ›.
+It shows as many days as fit and scrolls back to the first entry, by dragging or with the ‹ › arrows. Tap a day to check it off; press and hold (or right-click) to add a value such as `5km 28min`.
 
-I blocchi `habittracker` di Habit Tracker 21 funzionano senza modifiche, con `path`, `daysToShow`, `firstDisplayedDate`, `lastDisplayedDate`, `color` e `showStreaks`. Se Habit Tracker 21 è attivo, continua a gestirli lui.
+`habittracker` blocks from Habit Tracker 21 work unchanged, with `path`, `daysToShow`, `firstDisplayedDate`, `lastDisplayedDate`, `color` and `showStreaks`. A `path` in the block takes precedence over the folder in the settings. If Habit Tracker 21 is enabled, it keeps handling them.
 
-Statistiche, nella pagina di un'abitudine:
+To show the statistics in a habit's page:
 
     ```habit-stats
     ```
 
-Il blocco usa l'abitudine della pagina in cui si trova. In altre note scrivi il nome, e con `show` scegli cosa mostrare e in che ordine:
+The block uses the habit of the page it is in. In other notes, write the habit's name, and use `show` to choose what to display and in which order:
 
     ```habit-stats
-    Corsa
-    show: heatmap, medaglie
+    Running
+    show: heatmap, medals
     ```
 
-Sezioni: `oggi`, `riquadri`, `medaglie`, `heatmap`, `mesi`, `valori`. Senza `show` si vedono tutte.
+Sections: `today`, `cards`, `medals`, `heatmap`, `months`, `values`. Without `show`, all of them are displayed.
 
-Il comando **Aggiungi le statistiche alle abitudini esistenti** inserisce il blocco in tutte le pagine che non lo hanno.
+The **Add statistics to existing habits** command inserts the block in every page that lacks it.
 
-## Dati
+## Data
 
-Un file per abitudine; il nome del file è il titolo.
+One file per habit; the file name is the title.
 
     ---
     maxGap: 3
+    xp: 20
     entries:
       - 2027-01-01
       - 2027-01-03
@@ -54,26 +55,41 @@ Un file per abitudine; il nome del file è il titolo.
       2027-01-03: 5km 28min
     ---
 
-- `maxGap`: giorni saltati che non interrompono la serie.
-- `entries`: stesso formato di Habit Tracker 21.
-- `entryValues`: facoltativo, creato solo quando aggiungi un valore.
+- `maxGap`: missed days that do not break a streak. Default 0.
+- `xp`: XP earned for each completed day. Default 10. A negative number makes it a habit to avoid.
+- `start`: only for habits to avoid, the date clean days are counted from.
+- `color`: optional CSS color.
+- `entries`: same format as Habit Tracker 21.
+- `entryValues`: optional, created only when you add a value.
 
-XP, livelli e statistiche sono calcolati dai dati e non vengono salvati. Ogni giorno fatto vale 10 XP.
+### Habits to avoid
 
-## Test
+    ---
+    xp: -20
+    start: 2027-01-01
+    entries: []
+    ---
+
+Here checking a day logs a slip. Each slip costs XP, and the streak counts the clean days since the last one. Without `start`, clean days are counted from the first slip. Total XP never goes below zero.
+
+### XP
+
+XP, levels and statistics are computed from this data and never stored, so changing `xp` also applies to past days. Level *n* is reached at 50 × *n* × (*n* − 1) XP: 100, 300, 600, 1000 and so on.
+
+## Tests
 
     node --test test.js
 
-## Release
+## Releases
 
-Crea un tag con il numero di versione, tre numeri senza `v`. Da terminale:
+Create a tag with the version number, three numbers without a `v`:
 
-    git tag 0.1.1 && git push origin 0.1.1
+    git tag 1.4.0 && git push origin 1.4.0
 
-Oppure dal sito di GitHub, creando una release con un tag nuovo, senza allegare file.
+Or create a release with a new tag on the GitHub website, without attaching files.
 
-GitHub Actions esegue i test, scrive la versione nel manifest pubblicato e carica i file che servono a BRAT.
+GitHub Actions runs the tests, writes the version in the published manifest and uploads the files BRAT needs.
 
-## Origine e licenza
+## Origin and license
 
-Nato come fork di [Habit Tracker 21](https://github.com/zincplusplus/habit-tracker), di cui conserva il formato di `entries` e l'idea di `maxGap`. Il codice è riscritto da zero. Licenza GPL-3.0, vedi `LICENSE`.
+Started as a fork of [Habit Tracker 21](https://github.com/zincplusplus/habit-tracker). It keeps its `entries` format and the idea of `maxGap`; the code was rewritten from scratch. GPL-3.0, see `LICENSE`.

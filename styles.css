@@ -64,8 +64,8 @@
 .hp-values th, .hp-values td { text-align: right; }
 .hp-values th:first-child, .hp-values td:first-child { text-align: left; }
 
-.hp-hide-entries .metadata-property[data-property-key="entries"],
-.hp-hide-entries .metadata-property[data-property-key="entryValues"] { display: none; }
+.hp-hide-entries .metadata-property[data-property-key="entries" i],
+.hp-hide-entries .metadata-property[data-property-key="entryValues" i] { display: none; }
 
 .hp > :first-child { margin-top: 0; }
 .hp-no-streaks .hp-cell::before, .hp-no-streaks .hp-streak { display: none; }
@@ -73,3 +73,8 @@
 .hp-corner { display: flex; align-items: center; justify-content: space-between; gap: 2px; overflow: visible; cursor: default; }
 .hp .hp-corner button { width: 26px; height: 30px; padding: 0; flex: none; font-size: 16px; }
 .hp-streak, .hp-end { position: sticky; right: 0; z-index: 1; background: var(--background-primary); align-self: stretch; display: flex; align-items: center; justify-content: flex-end; }
+
+/* Habits to avoid: a checked day is a slip. */
+.hp.is-avoid, .hp-cell.is-avoid { --hp-accent: var(--color-red, #e93147); }
+.hp-cell.is-avoid .hp-dot { border-radius: 50%; }
+.hp.is-avoid button.hp-log.is-done { color: var(--text-error); }
