@@ -21,7 +21,7 @@ Griglia in una nota, **fuori** dalla cartella delle abitudini:
     ```habits
     ```
 
-Il numero di giorni si adatta alla larghezza. Per fissarlo: `days: 21`.
+Mostra i giorni che entrano nella larghezza e scorre all'indietro fino alla prima spunta, trascinando o con le frecce ‹ ›.
 
 I blocchi `habittracker` di Habit Tracker 21 funzionano senza modifiche, con `path`, `daysToShow`, `firstDisplayedDate`, `lastDisplayedDate`, `color` e `showStreaks`. Se Habit Tracker 21 è attivo, continua a gestirli lui.
 
