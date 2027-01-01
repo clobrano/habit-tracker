@@ -103,3 +103,9 @@ test("xp only inside a streak", () => {
   assert.equal(xp(["2027-01-01", "2027-01-09"], 0, -20), -40);
   assert.equal(xp(["2027-01-19", "2027-01-20", "2027-01-21"], 0), 20);
 });
+test("the XP example in the README", () => {
+  const day = (n) => `2027-01-${String(n).padStart(2, "0")}`;
+  const total = (today) => L.habitXp({ days: new Map([1, 4, 5, 9, 10].filter((n) => n <= today).map((n) => [day(n), ""])), maxGap: 2, xp: 10 }, day(today));
+  assert.deepEqual([1, 3, 4, 5, 8, 9, 10].map(total), [0, 0, 20, 30, 30, 30, 50]);
+  assert.deepEqual([99, 100, 300, 600, 1000, 1500, 4500].map((x) => L.levelFor(x).level), [1, 2, 3, 4, 5, 6, 10]);
+});
